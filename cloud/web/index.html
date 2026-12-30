@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>PL2 Aerolineas - Visor de ejecuciones</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.0.6/css/pico.min.css">
+  <link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.dataTables.min.css">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>PL2 Aerolineas &mdash; Visor de ejecuciones</h1>
+      <p id="error-banner" class="error-banner" hidden></p>
+    </header>
+
+    <form id="filters" class="filters" onsubmit="return false;">
+      <label>
+        Usuario
+        <input type="search" id="f-usuario" placeholder="ej. juan-test" autocomplete="off">
+      </label>
+
+      <label>
+        Fase
+        <select id="f-fase">
+          <option value="">Todas</option>
+          <option value="fase_01">fase_01</option>
+          <option value="fase_02">fase_02</option>
+          <option value="fase_03">fase_03</option>
+          <option value="fase_04">fase_04</option>
+        </select>
+      </label>
+
+      <label>
+        Desde
+        <input type="datetime-local" id="f-from">
+      </label>
+
+      <label>
+        Hasta
+        <input type="datetime-local" id="f-to">
+      </label>
+
+      <div class="filter-actions">
+        <button type="button" id="btn-refresh">Refrescar</button>
+        <label class="autorefresh-toggle">
+          <input type="checkbox" id="f-autorefresh">
+          Auto (30s)
+        </label>
+      </div>
+    </form>
+
+    <table id="ejecuciones" class="display" style="width:100%">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Servidor</th>
+          <th>Cliente</th>
+          <th>Usuario</th>
+          <th>Fase</th>
+          <th>Duracion</th>
+          <th>IP</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+    </table>
+  </main>
+
+  <dialog id="ejec-modal">
+    <article>
+      <header>
+        <button aria-label="Cerrar" rel="prev" id="modal-close"></button>
+        <h2 id="modal-title">Detalle de ejecucion</h2>
+        <p id="modal-subtitle" class="modal-subtitle"></p>
+      </header>
+      <section>
+        <h3>Parametros</h3>
+        <div id="modal-params"></div>
+      </section>
+      <section>
+        <h3>Resultados</h3>
+        <div id="modal-results"></div>
+      </section>
+      <footer>
+        <button type="button" id="modal-close-btn">Cerrar</button>
+      </footer>
+    </article>
+  </dialog>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.datatables.net/2.1.8/js/dataTables.min.js"></script>
+  <script src="assets/render.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

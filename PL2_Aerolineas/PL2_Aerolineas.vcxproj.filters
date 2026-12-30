@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{6dd1cf84-1deb-4b37-a19c-a29245963415}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include">
+      <UniqueIdentifier>{e459bd74-1736-4806-a361-ea71575a6f26}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\common">
+      <UniqueIdentifier>{d7ad51c9-aef9-4d79-aa87-db858c7b7721}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\host">
+      <UniqueIdentifier>{2064e9ff-13cf-4f6b-a96f-6767989095df}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\kernels">
+      <UniqueIdentifier>{045f8ff8-08b6-4a1f-8112-2d6267e2cbd2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\third_party">
+      <UniqueIdentifier>{d298b643-66ec-4df0-8430-aad8e14aed11}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\host\main.cpp">
+      <Filter>src\host</Filter>
+    </ClCompile>
+    <ClCompile Include="src\host\AnalizadorCSV.cpp">
+      <Filter>src\host</Filter>
+    </ClCompile>
+    <ClCompile Include="src\host\EstructuraBD.cpp">
+      <Filter>src\host</Filter>
+    </ClCompile>
+    <ClCompile Include="src\host\GestorPropiedadesCUDA.cpp">
+      <Filter>src\host</Filter>
+    </ClCompile>
+    <ClCompile Include="src\host\ClienteCloud.cpp">
+      <Filter>src\host</Filter>
+    </ClCompile>
+    <ClCompile Include="src\host\UtilidadesCloud.cpp">
+      <Filter>src\host</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <CudaCompile Include="src\kernels\Fase01_02_retrasos.cu">
+      <Filter>src\kernels</Filter>
+    </CudaCompile>
+    <CudaCompile Include="src\kernels\Fase03_reducciones.cu">
+      <Filter>src\kernels</Filter>
+    </CudaCompile>
+    <CudaCompile Include="src\kernels\Fase04_histograma.cu">
+      <Filter>src\kernels</Filter>
+    </CudaCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="include\ContenedorMemoria.hpp">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="include\AnalizadorCSV.hpp">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="include\EstructuraBD.hpp">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="include\GestorPropiedadesCUDA.hpp">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="include\LanzadorKernel.hpp">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="include\ClienteCloud.hpp">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="include\CargasCloud.hpp">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="include\UtilidadesCloud.hpp">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="include\ResultadosFases.hpp">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="include\third_party\httplib.h">
+      <Filter>include\third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="include\third_party\json.hpp">
+      <Filter>include\third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="src\common\GestorErroresCuda.hpp">
+      <Filter>src\common</Filter>
+    </ClInclude>
+    <ClInclude Include="src\kernels\Kernels.cuh">
+      <Filter>src\kernels</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

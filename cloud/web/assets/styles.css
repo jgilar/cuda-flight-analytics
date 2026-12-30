@@ -1,0 +1,156 @@
+/* PL2 Aerolineas - Visor web
+ * Overrides minimos sobre Pico.css. Solo escritorio.
+ */
+
+:root {
+  --c-fase01: #2563eb;
+  --c-fase02: #16a34a;
+  --c-fase03: #d97706;
+  --c-fase04: #9333ea;
+  --c-ok:     #16a34a;
+  --c-warn:   #d97706;
+  --c-err:    #dc2626;
+}
+
+main.container { max-width: 1200px; }
+
+/* --------------- error banner --------------- */
+.error-banner {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  background: color-mix(in srgb, var(--c-err) 12%, transparent);
+  border-left: 4px solid var(--c-err);
+  color: var(--c-err);
+  font-weight: 500;
+}
+
+/* --------------- filtros --------------- */
+.filters {
+  display: grid;
+  grid-template-columns:
+    minmax(150px, 1fr)     /* usuario */
+    minmax(110px, 0.8fr)   /* fase */
+    minmax(230px, 1.2fr)   /* desde */
+    minmax(230px, 1.2fr)   /* hasta */
+    auto;                  /* acciones */
+  gap: 0.75rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+.filters label { margin-bottom: 0; min-width: 0; }
+.filters input,
+.filters select { margin-bottom: 0; width: 100%; }
+
+.filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  white-space: nowrap;
+}
+.filter-actions button { margin-bottom: 0; }
+.autorefresh-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+.autorefresh-toggle input { margin: 0; }
+
+/* --------------- tabla --------------- */
+#ejecuciones td.num,
+#ejecuciones th.num { text-align: right; font-variant-numeric: tabular-nums; }
+#ejecuciones code.ip { font-size: 0.85em; }
+
+.btn-detail {
+  margin: 0;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+/* --------------- badges --------------- */
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #fff;
+  background: #6b7280;
+  white-space: nowrap;
+}
+.badge-fase_01 { background: var(--c-fase01); }
+.badge-fase_02 { background: var(--c-fase02); }
+.badge-fase_03 { background: var(--c-fase03); }
+.badge-fase_04 { background: var(--c-fase04); }
+.badge-ok      { background: var(--c-ok); }
+.badge-warn    { background: var(--c-warn); }
+
+/* --------------- modal --------------- */
+#run-modal {
+  max-width: 760px;
+  width: 90%;
+  max-height: 85vh;
+  overflow: hidden;
+  padding: 0;
+}
+#run-modal article {
+  margin: 0;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+#run-modal h2 { margin: 0; }
+.modal-subtitle {
+  margin: 0.25rem 0 0 0;
+  color: var(--pico-muted-color);
+  font-size: 0.95rem;
+}
+
+/* --------------- tablas dentro del modal --------------- */
+table.kv {
+  width: 100%;
+  margin: 0 0 0.5rem 0;
+}
+table.kv th {
+  width: 35%;
+  text-align: left;
+  font-weight: 600;
+}
+
+table.data {
+  width: 100%;
+  margin: 0;
+  font-size: 0.92rem;
+}
+table.data td.num,
+table.data th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.data code.mat { font-size: 0.9em; }
+table.data code.mat.unkn { color: var(--c-warn); }
+
+.scroll-y {
+  max-height: 42vh;
+  overflow-y: auto;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 4px;
+}
+
+/* --------------- summary chips dentro de results --------------- */
+.result-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  margin-bottom: 0.6rem;
+}
+
+/* --------------- status messages --------------- */
+.status-ok {
+  color: var(--c-ok);
+  font-weight: 600;
+  margin: 0 0 0.6rem 0;
+}
+.status-warn {
+  color: var(--c-warn);
+  font-weight: 600;
+  margin: 0 0 0.6rem 0;
+}
+.muted { color: var(--pico-muted-color); }
