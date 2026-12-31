@@ -4,7 +4,7 @@ Análisis en GPU de unos 1,2 millones de vuelos de Estados Unidos, escrito en CU
 
 [English](README.md) · **Español**
 
-El programa carga un CSV de puntualidad de vuelos, ejecuta cuatro análisis en una GPU de NVIDIA desde un menú de consola y puede subir cada resultado a una API REST respaldada por PostgreSQL. El núcleo del proyecto son los kernels de CUDA escritos a mano (filtrado con compactación, cuatro implementaciones de una reducción paralela, un histograma en memoria compartida) y el lector de CSV en varios hilos que los alimenta, que carga el fichero de 126 MB en una décima de segundo.
+El programa carga un CSV de puntualidad de vuelos, ejecuta cuatro análisis en una GPU de NVIDIA desde un menú interactivo de consola y puede subir cada resultado a una API REST respaldada por PostgreSQL. El núcleo del proyecto son los kernels de CUDA escritos a mano (filtrado con compactación, cuatro implementaciones de una reducción paralela, un histograma en memoria compartida) y el lector de CSV multihilo que los alimenta, que carga el fichero de 126 MB en torno a una décima de segundo.
 
 ## Qué hace
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ## Rendimiento medido
 
-Medido en un portátil con una NVIDIA GeForce RTX 2070 (8 GB) y un Intel Core i7-10875H (8 núcleos, 16 hilos), con una compilación Release x64, sobre el dataset completo de 1.204.825 vuelos. Todos los tiempos son de reloj y los toma el propio programa.
+Medido en un portátil con una NVIDIA GeForce RTX 2070 (8 GB) y un Intel Core i7-10875H (8 núcleos, 16 hilos), con una compilación Release x64, sobre el dataset completo de 1.204.825 vuelos. Todos los tiempos son tiempo real transcurrido, medido por el propio programa.
 
 **Carga del CSV (CPU).** Proyectar en memoria y analizar el fichero entero llevó entre 90 y 98 ms en tres ejecuciones, unos 13 millones de filas por segundo. Como referencia, el mismo fichero se cargó en la misma máquina con tres bibliotecas de Python (pandas 3.1.2, Polars 2.2.0 y PyArrow 27.0.0), tomando la mejor de tres ejecuciones de cada una:
 
@@ -71,9 +71,9 @@ La V3 es siempre la más lenta. Con este tamaño de entrada las otras tres termi
 | 2 | Llegadas con 600 minutos o más de retraso | 682 | 75 ms |
 | 2 | Llegadas con 600 minutos o más de adelanto | 0 | 3,2 ms |
 
-Las dos ejecuciones sin coincidencias muestran el coste del recorrido en sí, unos 3 ms. Las otras dos además imprimen cada coincidencia desde dentro del kernel, y de ahí sale la diferencia.
+Las dos ejecuciones sin coincidencias muestran el coste del recorrido en sí, unos 3 ms. Las otras dos imprimen además cada coincidencia desde dentro del kernel, lo que explica la diferencia.
 
-**Fase 4: histograma.** El tiempo incluye la reasignación de identificadores en la CPU, la subida, el kernel, la bajada, la ordenación y el gráfico impreso.
+**Fase 4: histograma.** El tiempo incluye la reasignación de identificadores en la CPU, la copia a la GPU, el kernel, la copia de vuelta, la ordenación y la impresión del gráfico.
 
 | Columna | Identificadores de aeropuerto distintos | Con al menos 5.000 vuelos | Tiempo |
 |---|---|---|---|
@@ -86,7 +86,7 @@ Los destinos con más tráfico fueron ATL (63.801), DFW (44.344), DEN (42.123), 
 
 **Disposición de los datos.** El lector genera un array contiguo por columna (estructura de arrays). Cada fase copia al dispositivo solo las columnas que necesita. Las matrículas se convierten en un hash de 32 bits con FNV-1a en la CPU para que quepan en una columna numérica; la tabla que traduce cada hash a su texto se queda en el host y sirve para descodificar los resultados.
 
-**Memoria del dispositivo y errores.** Los búferes del dispositivo pertenecen a una plantilla RAII pequeña y no copiable, `ContenedorMemoria<T>`, que reserva en el constructor y libera en el destructor. Las llamadas a CUDA pasan por macros de comprobación que convierten los códigos de error en excepciones de C++ con el fichero y la línea. Los tamaños de bloque y de malla salen de `cudaOccupancyMaxPotentialBlockSize`.
+**Memoria del dispositivo y errores.** Los búferes del dispositivo pertenecen a una pequeña plantilla RAII, movible pero no copiable, `ContenedorMemoria<T>`, que reserva en el constructor y libera en el destructor. Las llamadas a CUDA pasan por macros de comprobación que convierten los códigos de error en excepciones de C++ con el fichero y la línea. Los tamaños de bloque y de malla (grid) se obtienen de `cudaOccupancyMaxPotentialBlockSize`.
 
 **Fases 1 y 2: filtrar y compactar.** El umbral y el modo (retrasos o adelantos) están en memoria `__constant__`. Cada elemento que cumple la condición reserva una posición de salida con `atomicAdd` sobre un contador global y escribe ahí su valor, de modo que el host recibe una lista densa de coincidencias y su número. Los valores ausentes (NaN) se omiten.
 
@@ -101,12 +101,12 @@ Los destinos con más tráfico fueron ATL (63.801), DFW (44.344), DEN (42.123), 
 
 **Fase 4: histograma.** Los identificadores de aeropuerto son dispersos, así que el host los reasigna primero a índices densos. Después cada bloque cuenta en su propio histograma de memoria compartida con `atomicAdd` y lo vuelca al histograma global una sola vez al final, lo que reduce la contención en memoria global. El host ordena el resultado, aplica el umbral mínimo de vuelos e imprime un gráfico de barras.
 
-**Lector de CSV.** El fichero se proyecta en memoria y se divide en un tramo por hilo de hardware. Cada tramo se alinea con un salto de línea y lo procesa su propia tarea `std::async` sobre columnas locales, que se concatenan al final. Los enteros usan `std::from_chars`; los decimales, un analizador pequeño escrito a mano.
+**Lector de CSV.** El fichero se proyecta en memoria y se divide en un tramo por hilo de hardware. Cada tramo se alinea con un salto de línea y lo procesa su propia tarea `std::async` sobre columnas locales, que se concatenan al final. Los enteros se convierten con `std::from_chars`; los números en coma flotante, con un pequeño analizador escrito a mano.
 
 ## Cómo funciona la parte de nube
 
 - **Cliente.** Tras cada fase el programa construye un sobre JSON (usuario, marca de tiempo UTC, fase, parámetros, resultados, duración) y lo envía con cpp-httplib.
-- **API.** FastAPI con asyncpg. La carga se valida con una unión discriminada de Pydantic según la fase, que rechaza los campos desconocidos, de modo que cualquier desajuste entre cliente y servidor falla en el momento de la subida con un 422. Rutas: `POST /api/ejecuciones`, `GET /api/ejecuciones` (filtros, ordenación restringida a una lista de columnas, paginación), `GET /api/ejecuciones/{id}`, `GET /api/health` y Swagger UI en `/api/docs`.
+- **API.** FastAPI con asyncpg. El cuerpo de la petición se valida con una unión discriminada de Pydantic según la fase, que rechaza los campos desconocidos, de modo que cualquier desajuste entre cliente y servidor falla en el momento de la subida con un 422. Rutas: `POST /api/ejecuciones`, `GET /api/ejecuciones` (filtros, ordenación restringida a una lista de columnas, paginación), `GET /api/ejecuciones/{id}`, `GET /api/health` y Swagger UI en `/api/docs`.
 - **Base de datos.** PostgreSQL 16 con una sola tabla. Los parámetros y los resultados cambian con la fase y se guardan como JSONB; la marca de tiempo, el usuario y la fase tienen índice.
 - **Proxy y visor.** nginx envía `/api/` a la API y el resto a un visor estático hecho con DataTables en modo servidor y Pico.css. El visor tiene filtros por usuario, fase y rango de fechas, ordenación, paginación, refresco automático cada 30 segundos y un diálogo de detalle por ejecución.
 - **Operación.** Docker Compose define los cuatro servicios con comprobaciones de salud y orden de arranque. En `cloud/server-bootstrap/` están los scripts y la unidad de systemd con los que se desplegó la pila en un servidor Linux ARM64.
