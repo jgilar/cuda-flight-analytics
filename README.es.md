@@ -38,7 +38,18 @@ flowchart LR
 
 Medido en un portátil con una NVIDIA GeForce RTX 2070 (8 GB) y un Intel Core i7-10875H (8 núcleos, 16 hilos), con una compilación Release x64, sobre el dataset completo de 1.204.825 vuelos. Todos los tiempos son de reloj y los toma el propio programa.
 
-**Carga del CSV (CPU).** Proyectar en memoria y analizar el fichero entero llevó 98 ms, unos 12 millones de filas por segundo. Copiar una columna (4,8 MB) a la GPU lleva unos 3,5 ms.
+**Carga del CSV (CPU).** Proyectar en memoria y analizar el fichero entero llevó entre 90 y 98 ms en tres ejecuciones, unos 13 millones de filas por segundo. Como referencia, el mismo fichero se cargó en la misma máquina con tres bibliotecas de Python (pandas 3.1.2, Polars 2.2.0 y PyArrow 27.0.0), tomando la mejor de tres ejecuciones de cada una:
+
+| Lector | Las mismas ocho columnas | Las catorce columnas |
+|---|---|---|
+| Polars | 65 ms | 83 ms |
+| PyArrow | 83 ms | 105 ms |
+| Este lector (C++, 16 hilos) | 90 ms | no aplica |
+| pandas | 470 ms | 300 ms |
+
+El lector queda en el mismo rango que PyArrow, algo por detrás de Polars y entre tres y cinco veces más rápido que pandas. A diferencia de las bibliotecas, además calcula el hash de cada matrícula y construye las tablas de aeropuertos y matrículas mientras lee.
+
+Copiar una columna (4,8 MB) a la GPU lleva unos 3,5 ms.
 
 **Fase 3: cuatro reducciones.** Cinco pasadas consecutivas calculando el máximo de la columna de retraso en la salida. Cada tiempo incluye los lanzamientos de kernel de una variante y la sincronización del dispositivo posterior.
 

@@ -38,7 +38,18 @@ flowchart LR
 
 Measured on a laptop with an NVIDIA GeForce RTX 2070 (8 GB) and an Intel Core i7-10875H (8 cores, 16 threads), with a Release x64 build, over the full dataset of 1,204,825 flights. All times are wall-clock times taken by the program itself.
 
-**CSV load (CPU).** Memory-mapping and parsing the whole file took 98 ms, about 12 million rows per second. Copying one column (4.8 MB) to the GPU takes about 3.5 ms.
+**CSV load (CPU).** Memory-mapping and parsing the whole file took 90 to 98 ms over three runs, about 13 million rows per second. For reference, the same file was loaded on the same machine with three Python libraries (pandas 3.1.2, Polars 2.2.0 and PyArrow 27.0.0), taking the best of three runs each:
+
+| Reader | Same eight columns | All fourteen columns |
+|---|---|---|
+| Polars | 65 ms | 83 ms |
+| PyArrow | 83 ms | 105 ms |
+| This parser (C++, 16 threads) | 90 ms | not applicable |
+| pandas | 470 ms | 300 ms |
+
+The parser is in the same range as PyArrow, somewhat behind Polars, and three to five times faster than pandas. Unlike the libraries, it also hashes every tail number and builds the airport and tail-number lookup tables while it reads.
+
+Copying one column (4.8 MB) to the GPU takes about 3.5 ms.
 
 **Phase 3: four reductions.** Five consecutive passes computing the maximum of the departure-delay column. Each time covers the kernel launches of one variant and the device synchronisation that follows.
 
