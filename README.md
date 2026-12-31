@@ -4,7 +4,7 @@ GPU analytics over about 1.2 million US flight records, written in CUDA and C++1
 
 **English** · [Español](README.es.md)
 
-The program loads a flight on-time CSV, runs four analyses on an NVIDIA GPU from an interactive console menu, and can upload each result to a REST API backed by PostgreSQL. The core of the project is a set of hand-written CUDA kernels (filtering with compaction, four implementations of a parallel reduction, a shared-memory histogram) and the parallel CSV parser that feeds them.
+The program loads a flight on-time CSV, runs four analyses on an NVIDIA GPU from an interactive console menu, and can upload each result to a REST API backed by PostgreSQL. The core of the project is a set of hand-written CUDA kernels (filtering with compaction, four implementations of a parallel reduction, a shared-memory histogram) and the multithreaded CSV parser that feeds them, which loads the 126 MB file in about a tenth of a second.
 
 ## What it does
 
@@ -34,16 +34,42 @@ flowchart LR
     end
 ```
 
-## Sample run
+## Measured performance
 
-Recorded on a laptop with an NVIDIA GeForce RTX 2070 Super over the full dataset. Each figure is a single run, timed by the client around the whole phase.
+Measured on a laptop with an NVIDIA GeForce RTX 2070 (8 GB) and an Intel Core i7-10875H (8 cores, 16 threads), with a Release x64 build, over the full dataset of 1,204,825 flights. All times are wall-clock times taken by the program itself.
 
-| Phase | What the time covers | Time |
-|---|---|---|
-| 3 | All four reduction variants, one after another, each followed by a device synchronisation | 23 ms |
-| 4 | ID remapping on the CPU, upload, histogram kernel, download, sort and print | 162 ms |
+**CSV load (CPU).** Memory-mapping and parsing the whole file took 98 ms, about 12 million rows per second. Copying one column (4.8 MB) to the GPU takes about 3.5 ms.
 
-Phase 4 on destination airports counted 409 distinct airport IDs, 52 of them with at least 5,000 arrivals. The busiest were ATL (63,801), DFW (44,344), DEN (42,123), CLT (37,995), LAX (37,830) and ORD (34,301).
+**Phase 3: four reductions.** Five consecutive passes computing the maximum of the departure-delay column. Each time covers the kernel launches of one variant and the device synchronisation that follows.
+
+| Variant | Median | Fastest | Slowest |
+|---|---|---|---|
+| V1, one atomic per element | 3.5 ms | 1.4 ms | 5.2 ms |
+| V2, shared memory with neighbourhood | 4.6 ms | 2.6 ms | 6.3 ms |
+| V3, neighbourhood and pairing | 9.3 ms | 7.1 ms | 9.8 ms |
+| V4, tree reduction | 3.8 ms | 2.2 ms | 7.0 ms |
+
+V3 is consistently the slowest. At this input size the other three finish in a few milliseconds and their differences are within run-to-run variation. The whole phase, with all four variants, takes 19 to 29 ms once the program is warm; the first call took 252 ms because of one-off start-up costs.
+
+**Phases 1 and 2: filters.** Both kernels run on 1,177 blocks of 1,024 threads.
+
+| Phase | Query | Matches | Time |
+|---|---|---|---|
+| 1 | Departures delayed 600 minutes or more | 710 | 105 ms |
+| 1 | Departures early by 600 minutes or more | 0 | 3.0 ms |
+| 2 | Arrivals delayed 600 minutes or more | 682 | 75 ms |
+| 2 | Arrivals early by 600 minutes or more | 0 | 3.2 ms |
+
+The two runs without matches show the cost of the scan itself, about 3 ms. The other two also print every match from inside the kernel, which accounts for the difference.
+
+**Phase 4: histogram.** The time covers the ID remapping on the CPU, the upload, the kernel, the download, the sort and the printed chart.
+
+| Column | Distinct airport IDs | With at least 5,000 flights | Time |
+|---|---|---|---|
+| Destination | 409 | 52 | 54 ms |
+| Origin | 409 | 53 | 37 ms |
+
+The busiest destinations were ATL (63,801), DFW (44,344), DEN (42,123), CLT (37,995), LAX (37,830) and ORD (34,301).
 
 ## How the GPU side works
 

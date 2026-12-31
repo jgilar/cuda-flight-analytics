@@ -4,7 +4,7 @@ Análisis en GPU de unos 1,2 millones de vuelos de Estados Unidos, escrito en CU
 
 [English](README.md) · **Español**
 
-El programa carga un CSV de puntualidad de vuelos, ejecuta cuatro análisis en una GPU de NVIDIA desde un menú de consola y puede subir cada resultado a una API REST respaldada por PostgreSQL. El núcleo del proyecto son los kernels de CUDA escritos a mano (filtrado con compactación, cuatro implementaciones de una reducción paralela, un histograma en memoria compartida) y el lector paralelo de CSV que los alimenta.
+El programa carga un CSV de puntualidad de vuelos, ejecuta cuatro análisis en una GPU de NVIDIA desde un menú de consola y puede subir cada resultado a una API REST respaldada por PostgreSQL. El núcleo del proyecto son los kernels de CUDA escritos a mano (filtrado con compactación, cuatro implementaciones de una reducción paralela, un histograma en memoria compartida) y el lector de CSV en varios hilos que los alimenta, que carga el fichero de 126 MB en una décima de segundo.
 
 ## Qué hace
 
@@ -34,16 +34,42 @@ flowchart LR
     end
 ```
 
-## Ejecución de ejemplo
+## Rendimiento medido
 
-Registrada en un portátil con una NVIDIA GeForce RTX 2070 Super sobre el dataset completo. Cada cifra es una única ejecución, cronometrada por el cliente alrededor de la fase entera.
+Medido en un portátil con una NVIDIA GeForce RTX 2070 (8 GB) y un Intel Core i7-10875H (8 núcleos, 16 hilos), con una compilación Release x64, sobre el dataset completo de 1.204.825 vuelos. Todos los tiempos son de reloj y los toma el propio programa.
 
-| Fase | Qué incluye el tiempo | Tiempo |
-|---|---|---|
-| 3 | Las cuatro variantes de la reducción, una tras otra, cada una con su sincronización del dispositivo | 23 ms |
-| 4 | Reasignación de identificadores en CPU, subida, kernel del histograma, bajada, ordenación e impresión | 162 ms |
+**Carga del CSV (CPU).** Proyectar en memoria y analizar el fichero entero llevó 98 ms, unos 12 millones de filas por segundo. Copiar una columna (4,8 MB) a la GPU lleva unos 3,5 ms.
 
-La fase 4 sobre aeropuertos de destino contó 409 identificadores de aeropuerto distintos, 52 de ellos con al menos 5.000 llegadas. Los de más tráfico fueron ATL (63.801), DFW (44.344), DEN (42.123), CLT (37.995), LAX (37.830) y ORD (34.301).
+**Fase 3: cuatro reducciones.** Cinco pasadas consecutivas calculando el máximo de la columna de retraso en la salida. Cada tiempo incluye los lanzamientos de kernel de una variante y la sincronización del dispositivo posterior.
+
+| Variante | Mediana | Más rápida | Más lenta |
+|---|---|---|---|
+| V1, una operación atómica por elemento | 3,5 ms | 1,4 ms | 5,2 ms |
+| V2, memoria compartida con vecindario | 4,6 ms | 2,6 ms | 6,3 ms |
+| V3, vecindario y emparejado | 9,3 ms | 7,1 ms | 9,8 ms |
+| V4, reducción en árbol | 3,8 ms | 2,2 ms | 7,0 ms |
+
+La V3 es siempre la más lenta. Con este tamaño de entrada las otras tres terminan en pocos milisegundos y sus diferencias quedan dentro de la variación entre pasadas. La fase completa, con las cuatro variantes, tarda entre 19 y 29 ms cuando el programa ya está en marcha; la primera llamada tardó 252 ms por costes de arranque que solo se pagan una vez.
+
+**Fases 1 y 2: filtros.** Los dos kernels se ejecutan con 1.177 bloques de 1.024 hilos.
+
+| Fase | Consulta | Coincidencias | Tiempo |
+|---|---|---|---|
+| 1 | Salidas con 600 minutos o más de retraso | 710 | 105 ms |
+| 1 | Salidas con 600 minutos o más de adelanto | 0 | 3,0 ms |
+| 2 | Llegadas con 600 minutos o más de retraso | 682 | 75 ms |
+| 2 | Llegadas con 600 minutos o más de adelanto | 0 | 3,2 ms |
+
+Las dos ejecuciones sin coincidencias muestran el coste del recorrido en sí, unos 3 ms. Las otras dos además imprimen cada coincidencia desde dentro del kernel, y de ahí sale la diferencia.
+
+**Fase 4: histograma.** El tiempo incluye la reasignación de identificadores en la CPU, la subida, el kernel, la bajada, la ordenación y el gráfico impreso.
+
+| Columna | Identificadores de aeropuerto distintos | Con al menos 5.000 vuelos | Tiempo |
+|---|---|---|---|
+| Destino | 409 | 52 | 54 ms |
+| Origen | 409 | 53 | 37 ms |
+
+Los destinos con más tráfico fueron ATL (63.801), DFW (44.344), DEN (42.123), CLT (37.995), LAX (37.830) y ORD (34.301).
 
 ## Cómo funciona la parte de GPU
 
